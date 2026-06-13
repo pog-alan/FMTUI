@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>vision-exo · live</title>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--line:#2b333d;--txt:#e6edf3;--mut:#8b949e;
+        --acc:#2f81f7;--ok:#3fb950;--warn:#d29922;--bad:#f85149;}
+  *{box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}
+  body{margin:0;background:var(--bg);color:var(--txt)}
+  header{padding:14px 22px;border-bottom:1px solid var(--line);display:flex;
+         align-items:center;gap:14px}
+  header h1{font-size:17px;margin:0;font-weight:600;letter-spacing:.3px}
+  header .sub{color:var(--mut);font-size:13px}
+  .wrap{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;padding:16px 22px}
+  .col{display:flex;flex-direction:column;gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .card h2{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--mut);
+           margin:0;padding:10px 14px;border-bottom:1px solid var(--line)}
+  .vidwrap{display:flex;gap:14px}
+  .vid{flex:1}
+  .vid img{width:100%;display:block;background:#000;aspect-ratio:4/3;object-fit:contain}
+  .vid .cap{padding:6px 12px;font-size:12px;color:var(--mut)}
+  .tel{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line)}
+  .tel .cell{background:var(--panel);padding:12px 14px}
+  .tel .k{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.6px}
+  .tel .v{font-size:22px;font-weight:650;margin-top:3px}
+  .tel .v small{font-size:13px;color:var(--mut);font-weight:400}
+  .badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:18px;font-weight:650}
+  .bars{display:flex;gap:10px;margin-top:6px}
+  .bar{flex:1}
+  .bar .lbl{font-size:10px;color:var(--mut)}
+  .bar .track{height:9px;background:#21262d;border-radius:6px;overflow:hidden;margin-top:2px}
+  .bar .fill{height:100%;background:linear-gradient(90deg,#1f6feb,#2f81f7);width:0%}
+  .controls{padding:14px;display:flex;flex-direction:column;gap:14px}
+  .grp{display:flex;flex-direction:column;gap:6px}
+  .grp .lbl{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.6px}
+  .btns{display:flex;gap:7px;flex-wrap:wrap}
+  button{background:#21262d;color:var(--txt);border:1px solid var(--line);border-radius:7px;
+          padding:8px 13px;font-size:13px;cursor:pointer;transition:.12s}
+  button:hover{border-color:var(--acc)}
+  button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+  button.rec{background:var(--bad);border-color:var(--bad);color:#fff}
+  select{background:#21262d;color:var(--txt);border:1px solid var(--line);border-radius:7px;
+         padding:8px 10px;font-size:13px}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bad);margin-right:6px}
+  .dot.ok{background:var(--ok)}
+  .energy{color:var(--ok)}
+</style>
+</head>
+<body>
+<header>
+  <h1>vision-exo</h1>
+  <span class="sub">视觉驱动外骨骼意图识别 · 实时闭环 demo</span>
+  <span class="sub" id="status" style="margin-left:auto"><span class="dot" id="dot"></span><span id="srcLbl">—</span></span>
+</header>
+
+<div class="wrap">
+  <div class="col">
+    <div class="card">
+      <h2>now  →  forecast</h2>
+      <div class="vidwrap">
+        <div class="vid"><img id="cam" src="/stream/cam"/><div class="cap">左 · 实时骨架与动作 (camera + pose)</div></div>
+        <div class="vid"><img id="pred" src="/stream/pred"/><div class="cap" id="exocap">右 · 腿部动作预测 (+<span id="hzcap">400</span>ms · MuJoCo)</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>telemetry</h2>
+      <div class="tel">
+        <div class="cell"><div class="k">predicted intent</div><div class="v"><span class="badge" id="mode">—</span> <small id="conf"></small></div></div>
+        <div class="cell"><div class="k">active assist</div><div class="v"><span class="badge" id="assist">—</span></div></div>
+        <div class="cell"><div class="k">gait phase</div>
+          <div class="bars">
+            <div class="bar"><div class="lbl">R</div><div class="track"><div class="fill" id="phR"></div></div></div>
+            <div class="bar"><div class="lbl">L</div><div class="track"><div class="fill" id="phL"></div></div></div>
+          </div></div>
+        <div class="cell"><div class="k">throughput</div><div class="v"><span id="fps">0</span> <small>fps · <span id="lat">0</span> ms / infer</small></div></div>
+        <div class="cell"><div class="k">SNN firing rate</div><div class="v"><span id="firing">0</span><small>%</small></div></div>
+        <div class="cell"><div class="k">energy vs GRU</div><div class="v energy"><span id="energy">0</span><small>× ↓</small></div></div>
+        <div class="cell"><div class="k">online forecast error</div><div class="v"><span id="floss">—</span> <small id="fsteps"></small></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="card">
+      <h2>controls</h2>
+      <div class="controls">
+        <div class="grp"><span class="lbl">inference device</span>
+          <div class="btns" id="devBtns">
+            <button data-dev="torch">torch</button>
+            <button data-dev="CPU">CPU</button>
+            <button data-dev="GPU">GPU</button>
+            <button data-dev="NPU">NPU</button>
+          </div>
+          <span class="sub" style="font-size:11px;color:var(--mut)">NPU=Intel AI Boost · 首次切 NPU 若没缓存会卡(已预热则秒切)</span>
+        </div>
+        <div class="grp"><span class="lbl">source</span>
+          <div class="btns" id="srcBtns">
+            <button data-src="synthetic">synthetic</button>
+            <button data-src="webcam">webcam</button>
+          </div>
+        </div>
+        <div class="grp"><span class="lbl">phase gate</span>
+          <div class="btns" id="gateBtns">
+            <button data-gate="true">on</button>
+            <button data-gate="false">off</button>
+          </div>
+        </div>
+        <div class="grp"><span class="lbl">forecast horizon (右窗提前量)</span>
+          <div class="btns" id="hzBtns">
+            <button data-hz="0">now</button>
+            <button data-hz="200">+200ms</button>
+            <button data-hz="400">+400ms</button>
+            <button data-hz="600">+600ms</button>
+          </div>
+        </div>
+        <div class="grp"><span class="lbl">online training 实时训练(右窗=学习模型)</span>
+          <div class="btns" id="trainBtns">
+            <button data-train="true">train: on</button>
+            <button data-train="false">train: off</button>
+          </div>
+          <div class="btns">
+            <button id="fcSave">💾 save model</button>
+            <button id="fcLoad">↺ load model</button>
+          </div>
+          <span class="sub" style="font-size:11px;color:var(--mut)">开启后右窗换成在线学习的预测器,用"H毫秒后真实骨架 vs 当时的预测"自监督训练,loss 会随你走动下降。save 存到 data/forecaster.pt,下次启动自动加载</span>
+          <span class="sub" id="fcMsg" style="font-size:11px;color:var(--ok)"></span>
+        </div>
+        <div class="grp"><span class="lbl">record clip (for retraining)</span>
+          <div class="btns">
+            <select id="recLabel">
+              <option value="1">LevelWalk</option>
+              <option value="4">StairAsc</option>
+              <option value="5">StairDesc</option>
+              <option value="6">Stand</option>
+            </select>
+            <button id="recBtn">● record</button>
+          </div>
+          <span class="sub" id="recMsg" style="font-size:11px;color:var(--mut)"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const MODE_COLOR={LevelWalk:"#50dc50",StairAsc:"#3cb4ff",StairDesc:"#ffa040",Stand:"#c8c8c8"};
+const post=(u,b)=>fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}).then(r=>r.json());
+
+function markActive(group, attr, val){
+  document.querySelectorAll(`#${group} button`).forEach(b=>
+    b.classList.toggle("on", String(b.dataset[attr])===String(val)));
+}
+document.querySelectorAll("#devBtns button").forEach(b=>b.onclick=()=>post("/control",{device:b.dataset.dev}));
+document.querySelectorAll("#srcBtns button").forEach(b=>b.onclick=()=>post("/control",{source:b.dataset.src}));
+document.querySelectorAll("#gateBtns button").forEach(b=>b.onclick=()=>post("/control",{gate:b.dataset.gate==="true"}));
+document.querySelectorAll("#hzBtns button").forEach(b=>b.onclick=()=>post("/control",{horizon_ms:+b.dataset.hz}));
+document.querySelectorAll("#trainBtns button").forEach(b=>b.onclick=()=>post("/control",{train:b.dataset.train==="true"}));
+const fcMsg=m=>{const e=document.getElementById("fcMsg");e.textContent=m;setTimeout(()=>{if(e.textContent===m)e.textContent="";},4000);};
+document.getElementById("fcSave").onclick=async()=>{const r=await post("/forecaster",{action:"save"});fcMsg(r.saved?`saved ${r.saved} (${r.steps} steps)`:`save failed: ${r.error||"?"}`);};
+document.getElementById("fcLoad").onclick=async()=>{const r=await post("/forecaster",{action:"load"});fcMsg(r.loaded?`loaded ${r.loaded} (${r.steps} steps)`:`load failed: ${r.error||"?"}`);};
+
+let recording=false;
+document.getElementById("recBtn").onclick=async()=>{
+  const lbl=document.getElementById("recLabel").value;
+  if(!recording){ await post("/record",{action:"start",label:+lbl}); }
+  else{ const r=await post("/record",{action:"stop"});
+        document.getElementById("recMsg").textContent=r.saved?`saved ${r.saved} (${r.n} frames)`:"nothing recorded"; }
+  recording=!recording; const btn=document.getElementById("recBtn");
+  btn.classList.toggle("rec",recording); btn.textContent=recording?"■ stop":"● record";
+};
+document.getElementById("recLabel").onchange=e=>{ if(recording) post("/record",{action:"set_label",label:+e.target.value}); };
+
+async function tick(){
+  try{
+    const t=await (await fetch("/telemetry")).json();
+    const m=document.getElementById("mode"); m.textContent=t.mode;
+    m.style.color=MODE_COLOR[t.mode]||"#fff";
+    const a=document.getElementById("assist"); a.textContent=t.assist;
+    a.style.color=MODE_COLOR[t.assist]||"#fff";
+    document.getElementById("conf").textContent=t.conf?`conf ${t.conf}`:"";
+    document.getElementById("phR").style.width=(100*t.phase[0])+"%";
+    document.getElementById("phL").style.width=(100*t.phase[1])+"%";
+    document.getElementById("fps").textContent=t.fps;
+    document.getElementById("lat").textContent=t.latency_ms;
+    document.getElementById("firing").textContent=t.firing;
+    document.getElementById("energy").textContent=t.energy_x;
+    markActive("devBtns","dev",t.device);
+    markActive("srcBtns","src",t.source);
+    markActive("gateBtns","gate",t.gate);
+    markActive("hzBtns","hz",t.horizon_ms);
+    markActive("trainBtns","train",t.train);
+    document.getElementById("hzcap").textContent=t.horizon_ms;
+    document.getElementById("floss").textContent=(t.forecast_loss==null?"—":t.forecast_loss);
+    document.getElementById("fsteps").textContent=t.learned?`${t.train_steps} steps${t.train?" · training":" · frozen"}`:"(analytic)";
+    document.getElementById("srcLbl").textContent=`${t.source} · ${t.predictor}/${t.device}`;
+    document.getElementById("dot").classList.toggle("ok",t.detect);
+    if(!t.exo_ok) document.getElementById("exocap").textContent="MuJoCo render unavailable (no GL context)";
+  }catch(e){}
+  setTimeout(tick,100);
+}
+tick();
+</script>
+</body>
+</html>

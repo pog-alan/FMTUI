@@ -1,0 +1,32 @@
+# --- environments / caches ---
+.venv/
+.claude/
+__pycache__/
+*.pyc
+*.pyo
+
+# --- run logs ---
+*_log.txt
+
+# --- large data / datasets (download separately, see data/README.md) ---
+data/enabl3s/
+data/windows_taskA*.npz
+data/ov_cache/
+data/recordings/
+# user-trained online model (per-machine)
+data/forecaster.pt
+# MediaPipe pose model (download via data/README.md)
+data/*.task
+
+# tracked small artifacts so the vision demo runs out-of-box:
+#   data/vision_snn.pt, data/vision_snn.onnx, data/vision_snn_npu.{xml,bin}
+
+# --- unpublished research docs (kept local, not open-sourced yet) ---
+PAPER_DRAFT.md
+snn_exo_intent_validation_plan.md
+vision_exo_dev_harness_design.md
+
+# --- os / editor ---
+.DS_Store
+Thumbs.db
+*.swp
