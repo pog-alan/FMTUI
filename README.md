@@ -17,6 +17,11 @@ Two complementary tracks:
 > CPU-only by design (no NVIDIA GPU). Inference also runs on an Intel Core Ultra
 > **AI Boost NPU** and Arc iGPU through OpenVINO.
 
+![vision-exo demo](docs/demo.png)
+
+*Left: live skeleton + intent HUD. Right: the legs forecast +400 ms ahead by an
+online self-supervised model trained live on its own prediction error.*
+
 ## Key results (ENABL3S, subject-independent, Task A)
 
 | | macro-F1 | firing rate | energy vs GRU* |
